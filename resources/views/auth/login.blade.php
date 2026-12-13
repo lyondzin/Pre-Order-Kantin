@@ -69,11 +69,16 @@
             </button>
         </div>
         
-        <div class="text-center mt-6">
-            <p class="text-sm text-gray-500 font-medium">
-                Belum punya akun? 
-                <a href="{{ route('register') }}" class="text-indigo-600 font-black hover:underline underline-offset-4">Daftar Sekarang</a>
-            </p>
-        </div>
     </form>
+
+        </form>
+
+    @if (Route::has('register'))
+        <p class="mt-6 text-center text-sm text-gray-500 font-medium">
+            Belum punya akun?
+            <a href="{{ route('register') }}" class="font-bold text-indigo-600 hover:text-indigo-800 transition-colors">
+                Daftar sekarang
+            </a>
+        </p>
+    @endif
 </x-guest-layout>

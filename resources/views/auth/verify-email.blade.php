@@ -1,31 +1,24 @@
 <x-guest-layout>
-    <div class="mb-4 text-sm text-gray-600">
-        {{ __('Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn\'t receive the email, we will gladly send you another.') }}
-    </div>
-
-    @if (session('status') == 'verification-link-sent')
-        <div class="mb-4 font-medium text-sm text-green-600">
-            {{ __('A new verification link has been sent to the email address you provided during registration.') }}
-        </div>
+    <h2 class="text-2xl font-black text-gray-800 text-center">Verifikasi Email</h2>
+    <p class="text-gray-500 text-sm text-center mt-2 mb-6">
+        Masukkan 6 digit kode OTP yang dikirim ke <b>{{ auth()->user()->email }}</b>. Berlaku 10 menit.
+    </p>
+    @if(session('status'))
+        <div class="mb-4 text-sm font-bold text-green-600">{{ session('status') }}</div>
     @endif
-
-    <div class="mt-4 flex items-center justify-between">
-        <form method="POST" action="{{ route('verification.send') }}">
-            @csrf
-
-            <div>
-                <x-primary-button>
-                    {{ __('Resend Verification Email') }}
-                </x-primary-button>
-            </div>
+    <form method="POST" action="{{ route('otp.verify') }}" class="space-y-4">
+        @csrf
+        <x-text-input name="code" inputmode="numeric" maxlength="6" required autofocus placeholder="••••••"
+            class="block w-full text-center text-2xl tracking-[0.5em] rounded-2xl" />
+        <x-input-error :messages="$errors->get('code')" />
+        <x-primary-button class="w-full justify-center">Verifikasi</x-primary-button>
+    </form>
+    <div class="flex justify-between mt-6 text-sm">
+        <form method="POST" action="{{ route('verification.send') }}">@csrf
+            <button class="text-indigo-600 font-bold hover:underline">Kirim ulang kode</button>
         </form>
-
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-
-            <button type="submit" class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-                {{ __('Log Out') }}
-            </button>
+        <form method="POST" action="{{ route('logout') }}">@csrf
+            <button class="text-gray-500 hover:underline">Keluar</button>
         </form>
     </div>
 </x-guest-layout>

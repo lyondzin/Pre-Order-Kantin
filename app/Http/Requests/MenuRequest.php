@@ -10,10 +10,12 @@ class MenuRequest extends FormRequest
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
-    {
-        // only administrators may create/update menus
-        return auth()->check() && auth()->user()->isAdmin();
-    }
+{
+    $u = auth()->user();
+    return $u && ($u->isAdmin() || $u->isSeller());
+}
+
+
 
     /**
      * Get the validation rules that apply to the request.
@@ -23,6 +25,8 @@ class MenuRequest extends FormRequest
   public function rules()
 {
     return [
+        // tambah di rules():
+'user_id' => ['nullable', \Illuminate\Validation\Rule::exists('users','id')->where('role','seller')],
         'name' => 'required|min:3|max:255',
         'description' => 'nullable',
         'price' => 'required|numeric|min:0',
@@ -32,4 +36,6 @@ class MenuRequest extends FormRequest
         'image' => 'nullable|image|max:2048'
     ];
 }
+
+
 }

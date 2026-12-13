@@ -1,99 +1,116 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
-            <h2 class="font-bold text-2xl text-gray-800 leading-tight flex items-center">
-                <span class="bg-indigo-100 p-2 rounded-lg me-3">📋</span>
-                {{ __('Riwayat Pemesanan') }}
-            </h2>
-        </div>
+        <p class="text-xs font-bold text-indigo-600 uppercase tracking-widest">{{ auth()->user()->isSeller() || auth()->user()->isAdmin() ? 'Kelola' : 'Riwayat' }}</p>
+        <h2 class="text-2xl font-extrabold text-slate-900">
+            {{ auth()->user()->isSeller() || auth()->user()->isAdmin() ? 'Pesanan Masuk' : 'Pesanan Saya' }}
+        </h2>
     </x-slot>
 
-    <div class="py-8">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            
+    @php
+        $showCustomer = auth()->user()->isAdmin() || auth()->user()->isSeller();
+        $statusMap = [
+            'pending' => ['Menunggu', 'bg-amber-50 text-amber-700 ring-amber-200', 'bg-amber-500'],
+            'confirmed' => ['Diproses', 'bg-blue-50 text-blue-700 ring-blue-200', 'bg-blue-500'],
+            'completed' => ['Selesai', 'bg-emerald-50 text-emerald-700 ring-emerald-200', 'bg-emerald-500'],
+            'cancelled' => ['Dibatalkan', 'bg-rose-50 text-rose-700 ring-rose-200', 'bg-rose-500'],
+        ];
+        $payMap = [
+            'unpaid' => ['Belum bayar', 'bg-slate-100 text-slate-600'],
+            'pending' => ['Menunggu', 'bg-amber-100 text-amber-700'],
+            'paid' => ['Lunas', 'bg-emerald-100 text-emerald-700'],
+            'rejected' => ['Ditolak', 'bg-rose-100 text-rose-700'],
+        ];
+    @endphp
+
+    <div class="py-8" x-data="{ f: 'all' }">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+
             @if(session('success'))
-                <div class="mb-6 flex items-center p-4 text-green-800 bg-green-50 border-s-4 border-green-500 rounded-xl shadow-sm">
-                    <svg class="w-5 h-5 me-2" fill="currentColor" viewBox="0 0 20 20">
-                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
-                    </svg>
-                    <span class="font-bold text-sm">{{ session('success') }}</span>
-                </div>
+                <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-700 text-sm font-bold">{{ session('success') }}</div>
+            @endif
+            @if(session('error'))
+                <div class="p-4 rounded-2xl bg-rose-50 border border-rose-100 text-rose-700 text-sm font-bold">{{ session('error') }}</div>
             @endif
 
-            <div class="bg-white overflow-hidden shadow-sm border border-gray-100 sm:rounded-2xl">
+            <div class="flex flex-wrap gap-2">
+                @foreach(['all' => 'Semua', 'pending' => 'Menunggu', 'confirmed' => 'Diproses', 'completed' => 'Selesai', 'cancelled' => 'Dibatalkan'] as $key => $label)
+                    <button type="button" @click="f = '{{ $key }}'"
+                            :class="f === '{{ $key }}' ? 'bg-slate-900 text-white shadow-md' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'"
+                            class="px-4 py-2 rounded-xl text-sm font-bold transition">{{ $label }}</button>
+                @endforeach
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
+                    <table class="min-w-full">
                         <thead>
-                            <tr class="bg-gray-50/50">
-                                <th class="px-6 py-4 text-left text-xs font-black text-gray-500 uppercase tracking-wider">ID Order</th>
-                                @if(auth()->user()->isAdmin())
-                                    <th class="px-6 py-4 text-left text-xs font-black text-gray-500 uppercase tracking-wider">Pelanggan</th>
-                                @endif
-                                <th class="px-6 py-4 text-left text-xs font-black text-gray-500 uppercase tracking-wider">Tanggal Ambil</th>
-                                <th class="px-6 py-4 text-left text-xs font-black text-gray-500 uppercase tracking-wider text-center">Status</th>
-                                <th class="px-6 py-4 text-left text-xs font-black text-gray-500 uppercase tracking-wider">Total Bayar</th>
+                            <tr class="bg-slate-50/70 text-left text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">
+                                <th class="px-6 py-4">Order</th>
+                                @if($showCustomer)<th class="px-6 py-4">Pelanggan</th>@endif
+                                <th class="px-6 py-4">Tanggal Ambil</th>
+                                <th class="px-6 py-4">Status</th>
+                                <th class="px-6 py-4">Pembayaran</th>
+                                <th class="px-6 py-4 text-right">Total</th>
                                 <th class="px-6 py-4"></th>
                             </tr>
                         </thead>
-                        <tbody class="bg-white divide-y divide-gray-100">
+                        <tbody class="divide-y divide-slate-100">
                             @forelse($orders as $order)
-                                <tr class="hover:bg-gray-50 transition-colors duration-200">
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <span class="text-sm font-bold text-indigo-600">#{{ $order->id }}</span>
-                                    </td>
-                                    
-                                    @if(auth()->user()->isAdmin())
+                                @php
+                                    [$sLabel, $sClass, $sDot] = $statusMap[$order->status] ?? [$order->status, 'bg-slate-50 text-slate-600 ring-slate-200', 'bg-slate-400'];
+                                    $pay = $order->payment;
+                                @endphp
+                                <tr x-show="f === 'all' || f === '{{ $order->status }}'" class="hover:bg-slate-50/70 transition">
+                                    <td class="px-6 py-4 whitespace-nowrap font-extrabold text-indigo-600">#{{ $order->id }}</td>
+
+                                    @if($showCustomer)
                                         <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="flex items-center">
-                                                <div class="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-[10px] font-bold text-gray-600 shadow-inner">
+                                            <div class="flex items-center gap-3">
+                                                <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white grid place-items-center text-xs font-black">
                                                     {{ strtoupper(substr($order->user->name, 0, 2)) }}
-                                                </div>
-                                                <span class="ms-3 text-sm font-medium text-gray-700">{{ $order->user->name }}</span>
+                                                </span>
+                                                <span class="text-sm font-semibold text-slate-700">{{ $order->user->name }}</span>
                                             </div>
                                         </td>
                                     @endif
 
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm text-gray-900 font-semibold italic">
-                                            {{ \Carbon\Carbon::parse($order->order_date)->format('d M Y') }}
-                                        </div>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-600">
+                                        {{ \Carbon\Carbon::parse($order->order_date)->format('d M Y') }}
                                     </td>
 
-                                    <td class="px-6 py-4 whitespace-nowrap text-center">
-                                        @php
-                                            $statusClasses = [
-                                                'pending' => 'bg-amber-50 text-amber-700 border-amber-100',
-                                                'completed' => 'bg-green-50 text-green-700 border-green-100',
-                                                'cancelled' => 'bg-red-50 text-red-700 border-red-100',
-                                            ];
-                                            $currentClass = $statusClasses[strtolower($order->status)] ?? 'bg-gray-50 text-gray-700 border-gray-100';
-                                        @endphp
-                                        <span class="px-3 py-1 inline-flex text-xs leading-5 font-black rounded-full border {{ $currentClass }} uppercase tracking-widest">
-                                            {{ $order->status }}
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold ring-1 {{ $sClass }}">
+                                            <span class="w-1.5 h-1.5 rounded-full {{ $sDot }}"></span>{{ $sLabel }}
                                         </span>
                                     </td>
 
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm font-black text-gray-900 italic">
-                                            Rp {{ number_format($order->total_amount, 0, ',', '.') }}
-                                        </div>
+                                        @if($pay)
+                                            <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">{{ $pay->method }}</span><br>
+                                            <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold {{ $payMap[$pay->status][1] ?? 'bg-slate-100 text-slate-600' }}">
+                                                {{ $payMap[$pay->status][0] ?? $pay->status }}
+                                            </span>
+                                        @else
+                                            <span class="text-slate-300">-</span>
+                                        @endif
+                                        @if($order->unread_count > 0)
+                                            <span class="ms-1 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold">💬 {{ $order->unread_count }}</span>
+                                        @endif
                                     </td>
 
-                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                        <a href="{{ route('orders.show', $order) }}" 
-                                           class="inline-flex items-center px-4 py-2 bg-white border border-gray-200 rounded-lg text-indigo-600 hover:bg-indigo-50 hover:border-indigo-200 transition-all shadow-sm">
-                                            <svg class="w-4 h-4 me-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-                                            </svg>
-                                            Detail
-                                        </a>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right font-extrabold text-slate-900">
+                                        Rp {{ number_format($order->total_amount, 0, ',', '.') }}
+                                    </td>
+
+                                    <td class="px-6 py-4 whitespace-nowrap text-right">
+                                        <a href="{{ route('orders.show', $order) }}" class="px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-bold transition">Detail</a>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="px-6 py-12 text-center text-gray-500 italic">
-                                        Belum ada data pesanan yang tersedia.
+                                    <td colspan="{{ $showCustomer ? 7 : 6 }}" class="px-6 py-16 text-center">
+                                        <p class="text-5xl">📭</p>
+                                        <p class="mt-2 font-bold text-slate-500">Belum ada pesanan.</p>
                                     </td>
                                 </tr>
                             @endforelse
@@ -102,9 +119,7 @@
                 </div>
             </div>
 
-            <div class="mt-6 shadow-sm rounded-xl">
-                {{ $orders->links() }}
-            </div>
+            <div>{{ $orders->links() }}</div>
         </div>
     </div>
 </x-app-layout>

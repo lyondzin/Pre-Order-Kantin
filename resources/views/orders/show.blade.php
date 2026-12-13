@@ -1,140 +1,158 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex items-center gap-3">
-            <a href="{{ route('orders.index') }}" class="p-2 bg-white rounded-lg shadow-sm hover:bg-gray-50 transition-colors border border-gray-100">
-                <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
-                </svg>
-            </a>
-            <h2 class="font-bold text-2xl text-gray-800 leading-tight">
-                {{ __('Rincian Pesanan') }}
-            </h2>
+            <a href="{{ route('orders.index') }}" class="w-10 h-10 grid place-items-center rounded-xl bg-white border border-slate-200 hover:bg-slate-50 transition">←</a>
+            <div>
+                <p class="text-xs font-bold text-indigo-600 uppercase tracking-widest">Rincian Pesanan</p>
+                <h2 class="text-2xl font-extrabold text-slate-900">Order #{{ $order->id }}</h2>
+            </div>
         </div>
     </x-slot>
 
-    <div class="py-10">
-        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
-            
+    @php
+        $me = auth()->user();
+        $canManage = $order->canBeManagedBy($me);
+        $isOwner = $order->user_id === $me->id;
+        $steps = ['pending' => 'Dipesan', 'confirmed' => 'Diproses', 'completed' => 'Selesai'];
+        $idx = array_search($order->status, array_keys($steps));
+        $idx = $idx === false ? 0 : $idx;
+        $cancelled = $order->status === 'cancelled';
+    @endphp
+
+    <div class="py-8">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+
             @if(session('success'))
-                <div class="mb-6 flex items-center p-4 text-green-800 bg-green-50 border-s-4 border-green-500 rounded-xl shadow-sm">
-                    <span class="font-bold text-sm">{{ session('success') }}</span>
+                <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-700 text-sm font-bold">{{ session('success') }}</div>
+            @endif
+            @if(session('error'))
+                <div class="p-4 rounded-2xl bg-rose-50 border border-rose-100 text-rose-700 text-sm font-bold">{{ session('error') }}</div>
+            @endif
+
+            {{-- Ringkasan --}}
+            <div class="rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-700 text-white p-6 sm:p-8 shadow-xl shadow-indigo-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <p class="text-indigo-200 text-xs font-bold uppercase tracking-widest">Tanggal Ambil</p>
+                    <p class="text-2xl font-extrabold">{{ \Carbon\Carbon::parse($order->order_date)->format('d F Y') }}</p>
+                    <p class="text-indigo-100 text-sm mt-1">Penjual: <b>{{ $order->seller->name ?? 'Kantin' }}</b></p>
+                </div>
+                <div class="sm:text-right">
+                    <p class="text-indigo-200 text-xs font-bold uppercase tracking-widest">Total</p>
+                    <p class="text-3xl font-extrabold">Rp {{ number_format($order->total_amount, 0, ',', '.') }}</p>
+                </div>
+            </div>
+
+            {{-- Stepper status --}}
+            @if($cancelled)
+                <div class="rounded-2xl bg-rose-50 border border-rose-100 text-rose-700 px-5 py-4 text-sm font-bold">❌ Pesanan ini dibatalkan.</div>
+            @else
+                <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-6">
+                    <div class="flex items-start">
+                        @foreach($steps as $key => $label)
+                            @php $done = $loop->index <= $idx; @endphp
+                            <div class="flex items-start {{ $loop->last ? '' : 'flex-1' }}">
+                                <div class="flex flex-col items-center">
+                                    <span class="w-10 h-10 rounded-full grid place-items-center text-sm font-black {{ $done ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' : 'bg-slate-100 text-slate-400' }}">
+                                        {{ $done ? '✓' : $loop->iteration }}
+                                    </span>
+                                    <span class="mt-2 text-xs font-bold {{ $done ? 'text-indigo-700' : 'text-slate-400' }}">{{ $label }}</span>
+                                </div>
+                                @unless($loop->last)
+                                    <div class="flex-1 h-1 mt-4 mx-3 rounded-full {{ $loop->index < $idx ? 'bg-indigo-600' : 'bg-slate-100' }}"></div>
+                                @endunless
+                            </div>
+                        @endforeach
+                    </div>
                 </div>
             @endif
 
-            <div class="bg-white overflow-hidden shadow-xl sm:rounded-3xl border border-gray-100">
-                <div class="bg-gray-50/50 p-8 border-b border-gray-100 flex flex-col md:flex-row justify-between gap-6">
-                    <div>
-                        <p class="text-xs font-black text-indigo-600 uppercase tracking-widest mb-1">Nomor Pesanan</p>
-                        <h3 class="text-3xl font-black text-gray-900">#{{ $order->id }}</h3>
-                        <p class="text-sm text-gray-500 mt-1 font-medium">
-                            {{ \Carbon\Carbon::parse($order->order_date)->format('d F Y') }}
-                        </p>
+            <div class="grid lg:grid-cols-3 gap-6">
+
+                {{-- Kiri: item & chat --}}
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                        <div class="px-6 py-4 border-b border-slate-100">
+                            <h3 class="font-extrabold text-slate-900">Daftar Item</h3>
+                        </div>
+                        <div class="divide-y divide-slate-100">
+                            @foreach($order->items as $item)
+                                <div class="px-6 py-4 flex items-center gap-4">
+                                    <span class="w-12 h-12 rounded-2xl bg-indigo-50 grid place-items-center text-xl overflow-hidden">
+                                        @if($item->menu->image)
+                                            <img src="{{ asset('storage/'.$item->menu->image) }}" class="w-full h-full object-cover" alt="">
+                                        @else 🍽️ @endif
+                                    </span>
+                                    <div class="flex-1">
+                                        <p class="font-bold text-slate-900">{{ $item->menu->name }}</p>
+                                        <p class="text-xs text-slate-400">{{ $item->quantity }} × Rp {{ number_format($item->price, 0, ',', '.') }}</p>
+                                    </div>
+                                    <p class="font-extrabold text-slate-900">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</p>
+                                </div>
+                            @endforeach
+                        </div>
+                        <div class="px-6 py-4 bg-slate-50/70 flex justify-between items-center">
+                            <span class="text-xs font-extrabold text-slate-400 uppercase tracking-widest">Total</span>
+                            <span class="text-2xl font-extrabold text-indigo-600">Rp {{ number_format($order->total_amount, 0, ',', '.') }}</span>
+                        </div>
                     </div>
 
-                    <div class="flex flex-col md:items-end justify-center">
-                        <p class="text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Status Saat Ini</p>
-                        @php
-                            $statusColors = [
-                                'pending' => 'bg-amber-100 text-amber-700 border-amber-200',
-                                'confirmed' => 'bg-blue-100 text-blue-700 border-blue-200',
-                                'completed' => 'bg-green-100 text-green-700 border-green-200',
-                                'cancelled' => 'bg-red-100 text-red-700 border-red-200',
-                            ];
-                            $colorClass = $statusColors[strtolower($order->status)] ?? 'bg-gray-100 text-gray-700';
-                        @endphp
-                        <span class="px-4 py-1.5 rounded-full border text-xs font-black uppercase tracking-widest {{ $colorClass }}">
-                            {{ $order->status }}
-                        </span>
-                    </div>
+                    @if($order->isParticipant($me))
+                        @include('orders._chat')
+                    @endif
                 </div>
 
-                <div class="p-8">
-                    <div class="mb-10 bg-indigo-50/30 p-6 rounded-2xl border border-indigo-100">
-                        <h4 class="text-sm font-bold text-indigo-900 mb-4 flex items-center">
-                            <svg class="w-4 h-4 me-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
-                            Panel Kontrol Pesanan
-                        </h4>
+                {{-- Kanan: kontrol, pembayaran, estimasi --}}
+                <div class="space-y-6">
 
-                        @if(auth()->user()->isAdmin())
-                            <form action="{{ route('orders.update', $order) }}" method="POST" class="flex flex-wrap items-center gap-3">
+                    <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-6">
+                        <h3 class="font-extrabold text-slate-900 mb-3">Status Pesanan</h3>
+                        @if($canManage)
+                            <form action="{{ route('orders.update', $order) }}" method="POST" class="space-y-3">
                                 @csrf
                                 @method('PUT')
-                                <select name="status" id="status" class="bg-white border-gray-200 text-sm font-bold text-gray-700 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 min-w-[150px]">
-                                    <option value="pending" @selected($order->status=='pending')>Pending</option>
-                                    <option value="confirmed" @selected($order->status=='confirmed')>Confirmed</option>
-                                    <option value="completed" @selected($order->status=='completed')>Completed</option>
-                                    <option value="cancelled" @selected($order->status=='cancelled')>Cancelled</option>
+                                <select name="status" class="w-full rounded-xl border-slate-200 text-sm font-bold text-slate-700 focus:ring-indigo-500 focus:border-indigo-500">
+                                    <option value="pending" @selected($order->status == 'pending')>Pending</option>
+                                    <option value="confirmed" @selected($order->status == 'confirmed')>Confirmed</option>
+                                    <option value="completed" @selected($order->status == 'completed')>Completed</option>
+                                    <option value="cancelled" @selected($order->status == 'cancelled')>Cancelled</option>
                                 </select>
-                                <button class="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black rounded-xl transition-all shadow-md shadow-indigo-100 uppercase tracking-widest">
-                                    Simpan Perubahan
-                                </button>
+                                <button class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">Simpan Status</button>
                             </form>
-                        @elseif(!auth()->user()->isAdmin() && $order->status=='confirmed')
+                        @elseif($isOwner && $order->status == 'confirmed')
                             <form action="{{ route('orders.update', $order) }}" method="POST">
                                 @csrf
                                 @method('PUT')
-                                <input type="hidden" name="status" value="completed" />
-                                <button class="w-full md:w-auto px-8 py-3 bg-green-600 hover:bg-green-700 text-white text-sm font-black rounded-xl transition-all shadow-lg shadow-green-100 uppercase tracking-widest">
-                                    Konfirmasi Pesanan Diterima
-                                </button>
+                                <input type="hidden" name="status" value="completed">
+                                <button class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition">Pesanan Sudah Diterima</button>
                             </form>
                         @else
-                            <p class="text-xs font-medium text-gray-500 italic italic">Tidak ada aksi yang tersedia untuk status pesanan ini.</p>
+                            <p class="text-sm text-slate-400">Tidak ada aksi untuk status ini.</p>
                         @endif
                     </div>
 
-                    <h4 class="text-xs font-black text-gray-400 uppercase tracking-[0.2em] mb-4">Daftar Item</h4>
-                    <div class="overflow-hidden rounded-2xl border border-gray-100 mb-8">
-                        <table class="min-w-full divide-y divide-gray-100">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Nama Menu</th>
-                                    <th class="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Qty</th>
-                                    <th class="px-6 py-4 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Harga</th>
-                                    <th class="px-6 py-4 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Subtotal</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                @foreach($order->items as $item)
-                                    <tr>
-                                        <td class="px-6 py-4 text-sm font-bold text-gray-800">{{ $item->menu->name }}</td>
-                                        <td class="px-6 py-4 text-center text-sm font-medium text-gray-600">{{ $item->quantity }}x</td>
-                                        <td class="px-6 py-4 text-right text-sm text-gray-500">Rp {{ number_format($item->price,0,',','.') }}</td>
-                                        <td class="px-6 py-4 text-right text-sm font-black text-gray-900 italic">Rp {{ number_format($item->subtotal,0,',','.') }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                            <tfoot class="bg-gray-50/50 font-black">
-                                <tr>
-                                    <td colspan="3" class="px-6 py-5 text-right text-gray-500 uppercase tracking-widest text-xs">Total Keseluruhan</td>
-                                    <td class="px-6 py-5 text-right text-2xl text-indigo-600">
-                                        Rp {{ number_format($order->total_amount,0,',','.') }}
-                                    </td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
+                    @include('orders._payment')
+                    @include('orders._estimate')
 
-                    @if(!auth()->user()->isAdmin() && $order->status=='pending')
-                        <div class="mt-10 pt-6 border-t border-dashed border-gray-200">
-                            <form action="{{ route('orders.destroy', $order) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan pesanan ini?');">
+                    @if($isOwner && $order->status === 'pending')
+                        @if($order->canBeCancelledByCustomer())
+                            <form action="{{ route('orders.destroy', $order) }}" method="POST"
+                                    data-confirm="Batalkan pesanan ini?"
+      data-confirm-text="Pesanan akan dihapus dan stok dikembalikan. Tindakan ini tidak bisa diurungkan."
+      data-confirm-button="Ya, batalkan" data-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
-                                <button class="group flex items-center text-red-500 hover:text-red-700 transition-colors">
-                                    <div class="p-2 bg-red-50 rounded-lg group-hover:bg-red-100 me-3">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                    </div>
-                                    <span class="text-sm font-bold uppercase tracking-widest">Batalkan Pesanan Ini</span>
+                                <button class="w-full py-3 rounded-2xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-sm font-bold transition">
+                                    Batalkan Pesanan
                                 </button>
                             </form>
-                        </div>
+                        @else
+                            <div class="rounded-2xl bg-slate-100 text-slate-500 text-xs font-semibold px-4 py-3">
+                                🔒 Pesanan yang sudah dibayar tidak dapat dibatalkan.
+                            </div>
+                        @endif
                     @endif
                 </div>
             </div>
-            
-            <p class="mt-8 text-center text-gray-400 text-xs font-medium">
-                Terima kasih telah melakukan pemesanan di platform kami.
-            </p>
         </div>
     </div>
 </x-app-layout>

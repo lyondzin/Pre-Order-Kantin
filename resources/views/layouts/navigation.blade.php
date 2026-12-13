@@ -1,123 +1,84 @@
-<nav x-data="{ open: false }" class="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-gray-100/50 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between h-18 py-1">
-            <div class="flex">
-                <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}" class="transition-transform duration-300 hover:scale-105">
-                        
+@php
+    $u = auth()->user();
+    $staff = $u->isSeller() || $u->isAdmin();
+    $links = [
+        ['dashboard', 'Dashboard', 'dashboard'],
+        ['menus.index', 'Menu', 'menus.*'],
+        ['orders.index', $staff ? 'Pesanan Masuk' : 'Pesanan Saya', 'orders.*'],
+    ];
+    if ($staff) $links[] = ['settings.qris', 'QRIS', 'settings.*'];
+    if ($u->isAdmin()) $links[] = ['users.index', 'Users', 'users.*'];
+    $roleLabel = ['admin' => 'Admin', 'seller' => 'Penjual'][$u->role] ?? 'Pelanggan';
+@endphp
+
+<nav x-data="{ open: false, menu: false }" class="sticky top-0 z-40 bg-white/80 backdrop-blur-lg border-b border-slate-200/70">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-8">
+            <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 grid place-items-center shadow-lg shadow-indigo-200">🍱</span>
+                <span class="font-extrabold text-slate-900 tracking-tight">Kantin<span class="text-indigo-600">PO</span></span>
+            </a>
+            <div class="hidden md:flex items-center gap-1">
+                @foreach($links as [$r, $label, $pattern])
+                    <a href="{{ route($r) }}"
+                       class="px-3.5 py-2 rounded-xl text-sm font-semibold transition {{ request()->routeIs($pattern) ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100' }}">
+                        {{ $label }}
                     </a>
-                </div>
-
-                <div class="hidden space-x-6 sm:-my-px sm:ms-10 sm:flex">
-                    <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" 
-                        class="text-sm font-semibold transition-colors duration-200 hover:text-indigo-600">
-                        <i class="fi fi-rr-apps me-2 mt-1"></i> {{ __('Dashboard') }}
-                    </x-nav-link>
-                    
-                    <x-nav-link :href="route('menus.index')" :active="request()->routeIs('menus.*')"
-                        class="text-sm font-semibold transition-colors duration-200 hover:text-indigo-600">
-                        {{ __('Menu') }}
-                    </x-nav-link>
-
-                    <x-nav-link :href="route('orders.index')" :active="request()->routeIs('orders.*')"
-                        class="text-sm font-semibold transition-colors duration-200 hover:text-indigo-600">
-                        {{ __('Orders') }}
-                    </x-nav-link>
-                </div>
-            </div>
-
-            <div class="hidden sm:flex sm:items-center sm:ms-6">
-                <div class="ms-3 relative">
-                    <x-dropdown align="right" width="48">
-                        <x-slot name="trigger">
-                            <button class="inline-flex items-center px-4 py-2 border border-gray-200 text-sm leading-4 font-bold rounded-full text-gray-700 bg-gray-50 hover:bg-white hover:border-indigo-300 hover:text-indigo-600 focus:outline-none transition-all duration-200 shadow-sm">
-                                <div class="bg-indigo-100 text-indigo-700 rounded-full h-6 w-6 flex items-center justify-center me-2 text-[10px]">
-                                    {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
-                                </div>
-                                <div>{{ Auth::user()->name }}</div>
-
-                                <div class="ms-1">
-                                    <svg class="fill-current h-4 w-4 transition-transform duration-200" :class="{'rotate-180': open}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                                    </svg>
-                                </div>
-                            </button>
-                        </x-slot>
-
-                        <x-slot name="content">
-                            <div class="block px-4 py-2 text-xs text-gray-400 uppercase tracking-widest font-bold">
-                                Manage Account
-                            </div>
-                            <x-dropdown-link :href="route('profile.edit')" class="flex items-center">
-                                <span class="ms-2">{{ __('Profile Settings') }}</span>
-                            </x-dropdown-link>
-
-                            <div class="border-t border-gray-100"></div>
-
-                            <form method="POST" action="{{ route('logout') }}">
-                                @csrf
-                                <x-dropdown-link :href="route('logout')"
-                                        class="text-red-600 hover:bg-red-50"
-                                        onclick="event.preventDefault(); this.closest('form').submit();">
-                                    <span class="ms-2">{{ __('Log Out') }}</span>
-                                </x-dropdown-link>
-                            </form>
-                        </x-slot>
-                    </x-dropdown>
-                </div>
-            </div>
-
-            <div class="-me-2 flex items-center sm:hidden">
-                <button @click="open = ! open" class="inline-flex items-center justify-center p-2 rounded-xl text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 focus:outline-none transition duration-200">
-                    <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
-                        <path :class="{'hidden': open, 'inline-flex': ! open }" class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                        <path :class="{'hidden': ! open, 'inline-flex': open }" class="hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
+                @endforeach
             </div>
         </div>
-    </div>
 
-    <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden bg-white border-t border-gray-100">
-        <div class="pt-2 pb-3 space-y-1 px-2">
-            <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" class="rounded-lg">
-                {{ __('Dashboard') }}
-            </x-responsive-nav-link>
-            <x-responsive-nav-link :href="route('menus.index')" :active="request()->routeIs('menus.*')" class="rounded-lg">
-                {{ __('Menu') }}
-            </x-responsive-nav-link>
-            <x-responsive-nav-link :href="route('orders.index')" :active="request()->routeIs('orders.*')" class="rounded-lg">
-                {{ __('Orders') }}
-            </x-responsive-nav-link>
-        </div>
-
-        <div class="pt-4 pb-1 border-t border-gray-200 bg-gray-50/50">
-            <div class="flex items-center px-4">
-                <div class="shrink-0">
-                    <div class="h-10 w-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold">
-                        {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
-                    </div>
-                </div>
-                <div class="ms-3">
-                    <div class="font-bold text-base text-gray-800">{{ Auth::user()->name }}</div>
-                    <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
-                </div>
-            </div>
-
-            <div class="mt-3 space-y-1 px-2 pb-3">
-                <x-responsive-nav-link :href="route('profile.edit')" class="rounded-lg">
-                    {{ __('Profile') }}
-                </x-responsive-nav-link>
-
-                <form method="POST" action="{{ route('logout') }}">
+        {{-- Profil (desktop) --}}
+        <div class="hidden md:block relative" @click.outside="menu = false">
+            <button @click="menu = !menu" class="flex items-center gap-3 pl-3 pr-2 py-1.5 rounded-2xl hover:bg-slate-100 transition">
+                <span class="text-right leading-tight">
+                    <span class="block text-sm font-bold text-slate-800">{{ $u->name }}</span>
+                    <span class="block text-[10px] font-bold text-indigo-600 uppercase tracking-widest">{{ $roleLabel }}</span>
+                </span>
+                <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white grid place-items-center text-sm font-black">
+                    {{ strtoupper(substr($u->name, 0, 1)) }}
+                </span>
+            </button>
+            <div x-show="menu" x-transition x-cloak class="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-100 p-2">
+                <a href="{{ route('profile.edit') }}" class="block px-3 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50">Pengaturan Profil</a>
+                <form method="POST" action="{{ route('logout') }}"
+                      data-confirm="Keluar dari akun?"
+                      data-confirm-text="Kamu perlu login dan memasukkan kode OTP lagi untuk masuk kembali."
+                      data-confirm-button="Ya, keluar" data-confirm-tone="danger">
                     @csrf
-                    <x-responsive-nav-link :href="route('logout')"
-                            class="rounded-lg text-red-600 hover:bg-red-50"
-                            onclick="event.preventDefault(); this.closest('form').submit();">
-                        {{ __('Log Out') }}
-                    </x-responsive-nav-link>
+                    <button class="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50">Keluar</button>
                 </form>
             </div>
+        </div>
+
+        {{-- Hamburger (mobile) --}}
+        <button @click="open = !open" class="md:hidden p-2 rounded-xl hover:bg-slate-100">
+            <svg class="w-6 h-6 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path x-show="!open" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                <path x-show="open" x-cloak stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+        </button>
+    </div>
+
+    {{-- Menu mobile --}}
+    <div x-show="open" x-cloak class="md:hidden border-t border-slate-100 bg-white px-4 py-3 space-y-1">
+        @foreach($links as [$r, $label, $pattern])
+            <a href="{{ route($r) }}"
+               class="block px-4 py-2.5 rounded-xl text-sm font-semibold {{ request()->routeIs($pattern) ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600' }}">
+                {{ $label }}
+            </a>
+        @endforeach
+        <div class="pt-3 mt-2 border-t border-slate-100">
+            <p class="px-4 text-sm font-bold text-slate-800">{{ $u->name }}</p>
+            <p class="px-4 text-xs text-slate-400 mb-2">{{ $u->email }}</p>
+            <a href="{{ route('profile.edit') }}" class="block px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600">Pengaturan Profil</a>
+            <form method="POST" action="{{ route('logout') }}"
+                  data-confirm="Keluar dari akun?"
+                  data-confirm-text="Kamu perlu login dan memasukkan kode OTP lagi untuk masuk kembali."
+                  data-confirm-button="Ya, keluar" data-confirm-tone="danger">
+                @csrf
+                <button class="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-rose-600">Keluar</button>
+            </form>
         </div>
     </div>
 </nav>

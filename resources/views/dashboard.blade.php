@@ -1,55 +1,76 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
-            <h2 class="font-black text-2xl text-slate-800 leading-tight flex items-center">
-                <span class="bg-indigo-600 text-white p-2 rounded-xl me-3 shadow-lg shadow-indigo-100">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                    </svg>
-                </span>
-                {{ __('Dashboard Overview') }}
-            </h2>
-            <div class="text-sm font-bold text-slate-400 uppercase tracking-widest">
-                {{ now()->format('d M Y') }}
-            </div>
-        </div>
+        <p class="text-xs font-bold text-indigo-600 uppercase tracking-widest">{{ now()->format('d M Y') }}</p>
+        <h2 class="text-2xl font-extrabold text-slate-900">Dashboard</h2>
     </x-slot>
 
-    <div class="py-10">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-8">
-            
-            <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 relative overflow-hidden">
-                <div class="relative z-10">
-                    <h3 class="text-3xl font-black text-slate-900">Halo, {{ Auth::user()->name }}! 👋</h3>
-                    <p class="text-slate-500 mt-2 font-medium max-w-xl">Selamat datang di sistem manajemen Pre-Order. Pantau pesanan Anda dan kelola menu restoran dengan lebih efisien hari ini.</p>
+    @php
+        $user = Auth::user();
+        $staff = $user->isSeller() || $user->isAdmin();
+
+        $statCards = [
+            [$staff ? 'Pesanan Masuk' : 'Pesanan Saya', $stats['orders'], '📦', 'bg-indigo-50', 'text-slate-900'],
+            [$staff ? 'Bukti Perlu Diperiksa' : 'Perlu Dibayar', $stats['action'], '💳', 'bg-amber-50', 'text-amber-600'],
+            ['Chat Belum Dibaca', $stats['unread'], '💬', 'bg-emerald-50', 'text-emerald-600'],
+        ];
+
+        $cards = [
+            [route('menus.index'), 'Katalog Menu', 'Lihat dan pesan menu hari ini', '🍽️', 'bg-indigo-50'],
+            [route('orders.index'), $staff ? 'Pesanan Masuk' : 'Riwayat Pesanan', $staff ? 'Periksa pembayaran, atur estimasi, balas chat' : 'Cek status, pembayaran, dan chat', '📋', 'bg-violet-50'],
+        ];
+        if ($user->isSeller()) $cards[] = [route('menus.index', ['mine' => 1]), 'Dagangan Saya', 'Tambah menu dan atur stok harian', '🏪', 'bg-amber-50'];
+        if ($staff) $cards[] = [route('settings.qris'), 'Atur QRIS', 'Unggah atau ganti gambar QRIS', '📲', 'bg-rose-50'];
+        if ($user->isAdmin()) $cards[] = [route('users.index'), 'Manajemen Users', 'Tambah dan kelola pengguna', '👥', 'bg-emerald-50'];
+    @endphp
+
+    <div class="py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+
+            @if(session('success'))
+                <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-700 text-sm font-bold">{{ session('success') }}</div>
+            @endif
+
+            {{-- Hero --}}
+            <div class="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 p-8 sm:p-10 text-white shadow-xl shadow-indigo-200">
+                <div class="absolute -right-10 -top-10 w-64 h-64 rounded-full bg-white/10"></div>
+                <div class="absolute right-24 -bottom-16 w-48 h-48 rounded-full bg-white/10"></div>
+                <p class="relative text-indigo-200 text-sm font-semibold">Selamat datang kembali 👋</p>
+                <h3 class="relative text-3xl sm:text-4xl font-extrabold mt-1">{{ $user->name }}</h3>
+                <p class="relative mt-3 text-indigo-100 max-w-xl">
+                    {{ $staff ? 'Pantau pesanan masuk, periksa pembayaran, dan kelola dagangan Anda hari ini.' : 'Pesan makanan favoritmu dan pantau statusnya langsung dari sini.' }}
+                </p>
+                <div class="relative mt-6 flex flex-wrap gap-3">
+                    <a href="{{ route('menus.index') }}" class="px-5 py-2.5 rounded-xl bg-white text-indigo-700 text-sm font-bold hover:bg-indigo-50 transition">Lihat Menu</a>
+                    <a href="{{ route('orders.index') }}" class="px-5 py-2.5 rounded-xl bg-white/15 text-white text-sm font-bold hover:bg-white/25 transition">Pesanan</a>
                 </div>
-                <div class="absolute top-0 right-0 -translate-y-12 translate-x-12 w-64 h-64 bg-indigo-50 rounded-full blur-3xl opacity-60"></div>
             </div>
 
-          
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
-                <a href="{{ route('menus.index') }}" class="group bg-indigo-600 p-8 rounded-[2rem] text-white shadow-xl shadow-indigo-100 hover:bg-indigo-700 transition-all flex justify-between items-center">
-                    <div>
-                        <h4 class="text-xl font-black uppercase tracking-tight">Lihat Katalog Menu</h4>
-                        <p class="text-indigo-100 text-sm mt-1">Pesan hidangan lezat hari ini</p>
+            {{-- Statistik --}}
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                @foreach($statCards as [$label, $value, $icon, $bg, $tone])
+                    <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 flex items-center gap-4">
+                        <span class="w-14 h-14 rounded-2xl grid place-items-center text-2xl {{ $bg }}">{{ $icon }}</span>
+                        <div>
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">{{ $label }}</p>
+                            <p class="text-3xl font-extrabold {{ $tone }}">{{ $value }}</p>
+                        </div>
                     </div>
-                    <div class="bg-white/20 p-3 rounded-full group-hover:translate-x-2 transition-transform">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
-                    </div>
-                </a>
-
-                <a href="{{ route('orders.index') }}" class="group bg-slate-900 p-8 rounded-[2rem] text-white shadow-xl shadow-slate-100 hover:bg-black transition-all flex justify-between items-center">
-                    <div>
-                        <h4 class="text-xl font-black uppercase tracking-tight">Riwayat Pesanan</h4>
-                        <p class="text-slate-400 text-sm mt-1">Cek status pengiriman & detail</p>
-                    </div>
-                    <div class="bg-white/10 p-3 rounded-full group-hover:translate-x-2 transition-transform">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
-                    </div>
-                </a>
+                @endforeach
             </div>
 
+            {{-- Aksi cepat --}}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                @foreach($cards as [$url, $title, $desc, $icon, $bg])
+                    <a href="{{ $url }}" class="group flex items-center gap-4 p-5 bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition">
+                        <span class="w-12 h-12 rounded-2xl grid place-items-center text-2xl {{ $bg }}">{{ $icon }}</span>
+                        <span class="flex-1">
+                            <span class="block font-bold text-slate-900">{{ $title }}</span>
+                            <span class="block text-sm text-slate-500">{{ $desc }}</span>
+                        </span>
+                        <span class="text-slate-300 group-hover:text-indigo-600 group-hover:translate-x-1 transition">→</span>
+                    </a>
+                @endforeach
+            </div>
         </div>
     </div>
-</x-app-layout> 
+</x-app-layout>

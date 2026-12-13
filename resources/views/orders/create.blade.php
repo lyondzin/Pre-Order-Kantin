@@ -29,7 +29,10 @@
                 </div>
             @endif
 
-            <form action="{{ route('orders.store') }}" method="POST" class="space-y-6">
+            <form action="{{ route('orders.store') }}" method="POST" class="space-y-6"
+      data-confirm="Buat pesanan ini?"
+      data-confirm-text="Pastikan menu, jumlah, tanggal, dan metode pembayaran sudah benar."
+      data-confirm-button="Ya, pesan">
                 @csrf
                 
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center gap-4">
@@ -98,7 +101,19 @@
                         </table>
                     </div>
                 </div>
-
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+    <p class="font-bold text-gray-700 uppercase text-xs tracking-widest mb-3">Metode Pembayaran</p>
+    <div class="flex flex-col sm:flex-row gap-4">
+        <label class="flex items-center gap-2 text-sm font-bold">
+            <input type="radio" name="payment_method" value="qris" @checked(old('payment_method', 'qris') === 'qris')> QRIS
+        </label>
+        @php $canCash = auth()->user()->canPayCash(); @endphp
+        <label class="flex items-center gap-2 text-sm font-bold {{ $canCash ? '' : 'opacity-50' }}">
+            <input type="radio" name="payment_method" value="cash" @disabled(! $canCash) @checked(old('payment_method') === 'cash')> Cash
+            @unless($canCash)<span class="text-xs font-normal text-gray-400">(khusus email Pradita terverifikasi)</span>@endunless
+        </label>
+    </div>
+</div>
                 <div class="flex justify-end pt-4">
                     <button type="submit" class="inline-flex items-center px-10 py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl transition-all shadow-lg shadow-indigo-100 uppercase tracking-widest text-sm group">
                         <svg class="w-5 h-5 me-2 transform group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -46,6 +46,11 @@ class UserFactory extends Factory
     /**
      * Create an administrator account.
      */
+
+    public function seller(): static
+{
+    return $this->state(fn () => ['role' => 'seller']);
+}
     public function admin(): static
     {
         return $this->state(fn (array $attributes) => [

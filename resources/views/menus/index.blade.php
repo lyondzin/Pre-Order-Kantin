@@ -1,199 +1,162 @@
 <x-app-layout>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    @php
+        $onlyMine = $onlyMine ?? false;
+        $user = auth()->user();
+        $canAdd = $user->isAdmin() || $user->isSeller();
+        $emoji = ['makanan' => '🍛', 'minuman' => '🥤', 'snack' => '🍟'];
+    @endphp
+
     <x-slot name="header">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <h2 class="font-bold text-2xl text-gray-800 leading-tight flex items-center">
-                <span class="bg-indigo-100 p-2 rounded-lg me-3">🍱</span>
-                {{ __('Daftar Menu Restoran') }}
-            </h2>
-
-            @if(auth()->user()->isAdmin())
-                <a href="{{ route('menus.create') }}"
-                   class="inline-flex items-center px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition-all shadow-lg shadow-indigo-100">
-                    
-                    <svg class="w-4 h-4 me-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M12 4v16m8-8H4"></path>
-                    </svg>
-
-                    Tambah Menu Baru
+            <div>
+                <p class="text-xs font-bold text-indigo-600 uppercase tracking-widest">Katalog</p>
+                <h2 class="text-2xl font-extrabold text-slate-900">Daftar Menu</h2>
+            </div>
+            @if($canAdd)
+                <a href="{{ route('menus.create') }}" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-lg shadow-indigo-200 transition">
+                    <span class="text-lg leading-none">+</span> Tambah Menu
                 </a>
             @endif
         </div>
     </x-slot>
 
-    <div class="py-8">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div class="py-8" x-data="{ cat: 'all' }">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Success Message --}}
             @if(session('success'))
-                <div class="mb-6 flex items-center p-4 text-green-800 bg-green-50 border-s-4 border-green-500 rounded-r-xl shadow-sm">
-                    <svg class="flex-shrink-0 w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                        <path fill-rule="evenodd"
-                              d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 
-                              7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                              clip-rule="evenodd">
-                        </path>
-                    </svg>
-                    <div class="ms-3 text-sm font-bold">
-                        {{ session('success') }}
+                <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-700 text-sm font-bold">{{ session('success') }}</div>
+            @endif
+
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                {{-- Filter kategori --}}
+                <div class="flex flex-wrap gap-2">
+                    @foreach(['all' => 'Semua', 'makanan' => '🍛 Makanan', 'minuman' => '🥤 Minuman', 'snack' => '🍟 Snack'] as $key => $label)
+                        <button type="button" @click="cat = '{{ $key }}'"
+                                :class="cat === '{{ $key }}' ? 'bg-slate-900 text-white shadow-md' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'"
+                                class="px-4 py-2 rounded-xl text-sm font-bold transition">
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </div>
+
+                {{-- Tab penjual --}}
+                @if($user->isSeller())
+                    <div class="inline-flex rounded-2xl bg-white border border-slate-200 p-1 text-sm font-bold">
+                        <a href="{{ route('menus.index') }}" class="px-4 py-2 rounded-xl {{ ! $onlyMine ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-indigo-600' }}">Semua Menu</a>
+                        <a href="{{ route('menus.index', ['mine' => 1]) }}" class="px-4 py-2 rounded-xl {{ $onlyMine ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-indigo-600' }}">Menu Saya</a>
                     </div>
+                @endif
+            </div>
+
+            @if($menus->isEmpty())
+                <div class="bg-white rounded-3xl border border-dashed border-slate-200 p-16 text-center">
+                    <p class="text-5xl">🍽️</p>
+                    <p class="mt-3 font-bold text-slate-700">Belum ada menu.</p>
                 </div>
             @endif
 
-            <div class="bg-white overflow-hidden shadow-sm border border-gray-100 sm:rounded-2xl">
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                @foreach($menus as $menu)
+                    @php
+                        $remaining = $menu->getRemainingQuota();
+                        $quota = max((int) $menu->daily_quota, 1);
+                        $pct = min(100, max(0, round($remaining / $quota * 100)));
+                        $closed = ! $menu->is_available;
+                        $soldOut = $remaining <= 0;
+                        $barColor = $pct > 50 ? 'bg-emerald-500' : ($pct > 20 ? 'bg-amber-500' : 'bg-rose-500');
+                    @endphp
 
-                        {{-- TABLE HEADER --}}
-                        <thead>
-                            <tr class="bg-gray-50/50">
-                                <th class="px-6 py-4 text-left text-xs font-black text-gray-500 uppercase tracking-wider">
-                                    Info Menu
-                                </th>
-                                <th class="px-6 py-4 text-left text-xs font-black text-gray-500 uppercase tracking-wider">
-                                    Kategori
-                                </th>
-                                <th class="px-6 py-4 text-left text-xs font-black text-gray-500 uppercase tracking-wider">
-                                    Harga
-                                </th>
-                                <th class="px-6 py-4 text-center text-xs font-black text-gray-500 uppercase tracking-wider">
-                                    Status Stok
-                                </th>
-                                <th class="px-6 py-4"></th>
-                            </tr>
-                        </thead>
+                    <div x-show="cat === 'all' || cat === '{{ $menu->category }}'" x-transition
+                         class="group bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition overflow-hidden flex flex-col">
 
-                        {{-- TABLE BODY --}}
-                        <tbody class="bg-white divide-y divide-gray-100">
-                            @foreach($menus as $menu)
-                                <tr class="hover:bg-gray-50 transition-colors">
+                        <a href="{{ route('menus.show', $menu) }}" class="relative block aspect-[4/3] bg-gradient-to-br from-indigo-50 to-violet-50 overflow-hidden">
+                            @if($menu->image)
+                                <img src="{{ asset('storage/'.$menu->image) }}" alt="{{ $menu->name }}" loading="lazy"
+                                     class="w-full h-full object-cover group-hover:scale-105 transition duration-500 {{ ($closed || $soldOut) ? 'grayscale opacity-70' : '' }}">
+                            @else
+                                <div class="w-full h-full grid place-items-center text-6xl">{{ $emoji[$menu->category] ?? '🍽️' }}</div>
+                            @endif
 
-                                    {{-- Info --}}
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="flex items-center">
-                                            <div class="h-10 w-10 rounded-lg bg-indigo-50 flex items-center justify-center text-lg shadow-inner">
-                                                🍽️
-                                            </div>
-                                            <div class="ms-4">
-                                                <div class="text-sm font-bold text-gray-900">
-                                                    {{ $menu->name }}
-                                                </div>
-                                                <div class="text-[10px] text-gray-400">
-                                                    ID: #{{ $menu->id }}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </td>
+                            <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/90 backdrop-blur text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">
+                                {{ $menu->category }}
+                            </span>
+                            @if($closed)
+                                <span class="absolute top-3 right-3 px-3 py-1 rounded-full bg-slate-900 text-white text-[10px] font-extrabold uppercase">Ditutup</span>
+                            @elseif($soldOut)
+                                <span class="absolute top-3 right-3 px-3 py-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase">Habis</span>
+                            @endif
+                        </a>
 
-                                    {{-- Kategori --}}
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <span class="px-3 py-1 bg-blue-50 text-blue-700 text-[10px] font-black rounded-full uppercase italic border border-blue-100">
-                                            {{ $menu->category }}
-                                        </span>
-                                    </td>
+                        <div class="p-5 flex-1 flex flex-col">
+                            <h3 class="font-extrabold text-slate-900 leading-snug">{{ $menu->name }}</h3>
+                            <p class="text-xs font-semibold text-slate-400 mt-0.5">oleh {{ $menu->seller->name ?? 'Kantin' }}</p>
+                            @if($menu->description)
+                                <p class="text-sm text-slate-500 mt-2 line-clamp-2">{{ $menu->description }}</p>
+                            @endif
 
-                                    {{-- Harga --}}
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm font-black text-gray-900">
-                                            Rp {{ number_format($menu->price, 0, ',', '.') }}
-                                        </div>
-                                    </td>
+                            <p class="mt-4 text-2xl font-extrabold text-indigo-600">Rp {{ number_format($menu->price, 0, ',', '.') }}</p>
 
-                                    {{-- Stok --}}
-                                    <td class="px-6 py-4 whitespace-nowrap text-center">
-                                        <span class="text-sm font-bold 
-                                            {{ ($menu->remaining_quota ?? 0) <= 0 ? 'text-red-500' : 'text-gray-700' }}">
-                                            {{ $menu->remaining_quota ?? '-' }}
-                                        </span>
-                                    </td>
+                            <div class="mt-3">
+                                <div class="flex justify-between text-[11px] font-bold text-slate-400 mb-1">
+                                    <span>Sisa stok hari ini</span>
+                                    <span class="text-slate-600">{{ max($remaining, 0) }} / {{ $menu->daily_quota }}</span>
+                                </div>
+                                <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                                    <div class="h-full rounded-full {{ $barColor }}" style="width: {{ $pct }}%"></div>
+                                </div>
+                            </div>
 
-                                    {{-- Actions --}}
-                                   <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
-    <div class="flex justify-end items-center gap-3">
+                            <div class="mt-5 pt-4 border-t border-slate-100 flex items-center gap-2 mt-auto">
+                                @if($closed || $soldOut)
+                                    <span class="flex-1 text-center px-4 py-2.5 rounded-xl bg-slate-100 text-slate-400 text-sm font-bold cursor-not-allowed">
+                                        {{ $closed ? 'Ditutup' : 'Habis' }}
+                                    </span>
+                                @else
+                                    <a href="{{ route('orders.create', ['menu_id' => $menu->id]) }}"
+                                       class="flex-1 text-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">
+                                        Pre-Order
+                                    </a>
+                                @endif
 
-        {{-- View --}}
-        <a href="{{ route('menus.show', $menu) }}"
-           class="text-indigo-600 hover:text-indigo-800 font-medium">
-            View
-        </a>
-
-        @if(auth()->user()->isAdmin())
-
-            {{-- Edit --}}
-            <a href="{{ route('menus.edit', $menu) }}"
-               class="text-yellow-600 hover:text-yellow-800 font-medium">
-                Edit
-            </a>
-
-            {{-- Delete --}}
-            {{-- Delete --}}
-<form action="{{ route('menus.destroy', $menu) }}"
-      method="POST"
-      class="inline delete-form"> {{-- Tambahkan class 'delete-form' --}}
-    @csrf
-    @method('DELETE')
-    <button type="button" {{-- Ubah type ke 'button' agar tidak langsung submit --}}
-            class="text-red-600 hover:text-red-800 font-medium btn-delete">
-        Delete
-    </button>
-</form>
-
-        @endif
-
-            {{-- PRE ORDER --}}
-            <a href="{{ route('orders.create', ['menu_id' => $menu->id]) }}"
-               class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-lg transition">
-                Pre-Order
-            </a>
-
-       
-
-    </div>
-</td>
-
-                                </tr>
-                            @endforeach
-                        </tbody>
-
-                    </table>
-                </div>
+                                @can('update', $menu)
+                                    <a href="{{ route('menus.edit', $menu) }}" title="Edit"
+                                       class="w-10 h-10 grid place-items-center rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-600 transition">✏️</a>
+                                    <form action="{{ route('menus.destroy', $menu) }}" method="POST" class="delete-form">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="button" title="Hapus"
+                                                class="btn-delete w-10 h-10 grid place-items-center rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition">🗑️</button>
+                                    </form>
+                                @endcan
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
             </div>
 
-            {{-- Pagination --}}
-            <div class="mt-6">
-                {{ $menus->links() }}
-            </div>
-
+            <div>{{ $menus->links() }}</div>
         </div>
     </div>
+
     <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // Tangkap semua tombol yang memiliki class btn-delete
-        const deleteButtons = document.querySelectorAll('.btn-delete');
-
-        deleteButtons.forEach(button => {
-            button.addEventListener('click', function (e) {
+        document.querySelectorAll('.btn-delete').forEach(button => {
+            button.addEventListener('click', function () {
                 const form = this.closest('.delete-form');
-
                 Swal.fire({
-                    title: 'Apakah Anda yakin?',
-                    text: "Data menu ini akan dihapus secara permanen!",
+                    title: 'Hapus menu ini?',
+                    text: 'Data menu akan dihapus permanen.',
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonColor: '#4f46e5', // Warna indigo-600
-                    cancelButtonColor: '#ef4444',  // Warna red-500
-                    confirmButtonText: 'Ya, hapus!',
-                    cancelButtonText: 'Batal',
-                    borderRadius: '15px'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        // Jika user klik "Ya", jalankan submit form
-                        form.submit();
-                    }
-                });
+                    confirmButtonColor: '#4f46e5',
+                    cancelButtonColor: '#ef4444',
+                    confirmButtonText: 'Ya, hapus',
+                    cancelButtonText: 'Batal'
+                }).then(r => { if (r.isConfirmed) form.submit(); });
             });
         });
     });
-</script>
+    </script>
 </x-app-layout>

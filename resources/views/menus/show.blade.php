@@ -43,7 +43,9 @@
                                     </span>
                                 @endif
                             </div>
-
+                            <p class="text-sm text-gray-400 font-semibold mb-4">
+    Dijual oleh <span class="text-gray-600">{{ $menu->seller->name ?? 'Kantin' }}</span>
+</p>
                             <p class="text-gray-600 leading-relaxed mb-8 text-lg italic">
                                 "{{ $menu->description ?? 'Tidak ada deskripsi untuk menu ini.' }}"
                             </p>
@@ -69,15 +71,15 @@
                         </div>
 
                         <div class="mt-10 flex gap-3">
-                            @if(auth()->user()->isAdmin())
-                                <a href="{{ route('menus.edit', $menu) }}" class="flex-1 bg-amber-400 hover:bg-amber-500 text-white font-bold py-4 rounded-2xl text-center shadow-lg shadow-amber-100 transition-all">
-                                    Edit Menu
-                                </a>
-                            @else
-                                <a href="{{ route('orders.create', ['menu_id' => $menu->id]) }}" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-2xl text-center shadow-lg shadow-indigo-100 transition-all">
-                                    Pesan Sekarang
-                                </a>
-                            @endif
+                           @can('update', $menu)
+    <a href="{{ route('menus.edit', $menu) }}" class="flex-1 bg-amber-400 hover:bg-amber-500 text-white font-bold py-4 rounded-2xl text-center shadow-lg shadow-amber-100 transition-all">
+        Edit Menu
+    </a>
+@else
+    <a href="{{ route('orders.create', ['menu_id' => $menu->id]) }}" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-2xl text-center shadow-lg shadow-indigo-100 transition-all">
+        Pesan Sekarang
+    </a>
+@endcan
                         </div>
                     </div>
                 </div>
